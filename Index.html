@@ -1,0 +1,1715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pro Confluence Engine [Live Signal Hub]</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #131722;
+    --panel-alt: #1e222d;
+    --border: #2a2e39;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --bull: #089981;
+    --bear: #f23645;
+    --tp: #2962ff;
+    --be: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; display: inline-block; }
+  .dot.live { background: var(--bull); box-shadow: 0 0 8px var(--bull); }
+  .dot.err { background: var(--bear); }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  select, input[type="number"], input[type="text"], button {
+    background: var(--panel-alt);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  button { cursor: pointer; font-weight: 600; }
+  button:hover { border-color: #475569; }
+  button.primary { background: var(--tp); border-color: var(--tp); color: #fff; }
+  button.ok { background: var(--bull); border-color: var(--bull); color: #fff; }
+  button.warn { background: #33270d; border-color: var(--be); color: var(--be); }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 370px;
+    gap: 10px;
+    padding: 10px;
+    max-width: 1500px;
+    margin: 0 auto;
+  }
+  @media (max-width: 1050px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .card-hdr {
+    background: var(--panel-alt);
+    padding: 8px 12px;
+    font-weight: 600;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .card-body { padding: 10px 12px; }
+  .banner {
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .banner.buy { border-color: var(--bull); background: rgba(8, 153, 129, 0.14); }
+  .banner.sell { border-color: var(--bear); background: rgba(242, 54, 69, 0.14); }
+  .banner.be { border-color: var(--be); background: rgba(245, 158, 11, 0.14); }
+  #chartWrap { position: relative; width: 100%; height: 340px; background: #0f131b; }
+  canvas { display: block; width: 100%; height: 100%; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td {
+    padding: 5px 8px;
+    border-bottom: 1px solid #1f2430;
+  }
+  th { background: var(--panel-alt); text-align: left; font-weight: 600; }
+  td.r, th.r { text-align: right; }
+  td.c, th.c { text-align: center; }
+  .log-list { max-height: 220px; overflow-y: auto; }
+  .log-item {
+    padding: 7px 10px;
+    border-bottom: 1px solid #1f2430;
+    display: grid;
+    grid-template-columns: 70px 1fr;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .tag {
+    display: inline-block;
+    text-align: center;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-weight: 700;
+    font-size: 11px;
+    height: fit-content;
+  }
+  .tag.buy { background: var(--bull); color: #fff; }
+  .tag.sell { background: var(--bear); color: #fff; }
+  .tag.be { background: var(--be); color: #000; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); }
+  .check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text); padding: 2px 0; cursor: pointer; }
+  .muted { color: var(--muted); font-size: 11px; }
+  .price-big { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .sub-note { padding: 6px 12px; font-size: 11px; color: var(--muted); background: #0f131b; border-top: 1px solid var(--border); }
+  details summary { cursor: pointer; font-weight: 600; font-size: 12px; padding: 8px 12px; background: var(--panel-alt); }
+  details[open] summary { border-bottom: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <span class="dot" id="statusDot"></span>
+    <span>PRO CONF WR+BE</span>
+    <span class="muted" id="connText">Connecting</span>
+  </div>
+  <div class="controls">
+    <select id="symbolSel">
+      <option value="BTCUSDT">BTCUSDT (Crypto)</option>
+      <option value="PAXGUSDT">PAXGUSDT (Gold Spot Proxy)</option>
+      <option value="ETHUSDT">ETHUSDT (Crypto)</option>
+      <option value="SOLUSDT">SOLUSDT (Crypto)</option>
+      <option value="EURUSDT">EURUSDT (FX Proxy)</option>
+    </select>
+    <select id="tfSel">
+      <option value="1m">1m</option>
+      <option value="3m">3m</option>
+      <option value="5m">5m</option>
+      <option value="15m" selected>15m</option>
+      <option value="30m">30m</option>
+      <option value="1h">1h</option>
+      <option value="4h">4h</option>
+    </select>
+    <select id="triggerMode" title="When alerts fire">
+      <option value="close" selected>Alert: Bar Close (Exact Pine)</option>
+      <option value="intrabar">Alert: Intra-Bar (Once)</option>
+    </select>
+    <button id="notifBtn" class="primary">Enable Alerts</button>
+    <button id="testBtn">Test Alert</button>
+    <label style="display:inline-block;">
+      <input type="file" id="csvInput" accept=".csv" style="display:none">
+      <button type="button" onclick="document.getElementById('csvInput').click()">Load MT5 CSV</button>
+    </label>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="left-col">
+    <div class="banner" id="signalBanner">
+      <div>
+        <div style="font-weight:700; font-size:14px;" id="bannerTitle">Monitoring live candles</div>
+        <div class="muted" id="bannerSub">Waiting for next signal matching your strategy settings</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="price-big" id="livePrice">-</div>
+        <div class="muted" id="barTimer">-</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <span id="chartTitle">BTCUSDT 15m</span>
+        <label class="check" style="font-size:11px; color:var(--muted);">
+          <input type="checkbox" id="showChartToggle" checked> Show Live Chart
+        </label>
+      </div>
+      <div id="chartWrap">
+        <canvas id="chart"></canvas>
+      </div>
+      <div class="sub-note" id="feedNote">
+        Live feed uses public Binance Spot REST and WebSocket with zero API key. PAXGUSDT tracks spot gold closely. Load an MT5 CSV file to evaluate exact broker XAUUSD, EURUSD, or USDJPY history.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <span>Signal & Auto BE Feed (Immediate Alerts)</span>
+        <button id="clearLogBtn" style="padding:2px 7px; font-size:11px;">Clear</button>
+      </div>
+      <div class="log-list" id="signalLog">
+        <div style="padding:10px;" class="muted">No live alerts fired since opening this page. Recent historical signals are shown inside the chart and stats tables.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>Strategy & Risk Settings (Matches Every Pine Script Input)</summary>
+        <div class="card-body" style="display:flex; flex-direction:column; gap:10px;">
+          <div class="grid-3">
+            <label class="field">Market Profile
+              <select id="assetProfile">
+                <option>Auto-Detect (Gold / BTC / FX)</option>
+                <option>Gold (XAU/USD)</option>
+                <option>Crypto (BTC/USD)</option>
+                <option>Forex / Indices</option>
+                <option>Custom (Manual)</option>
+              </select>
+            </label>
+            <label class="field">Entry Mode
+              <select id="confMode">
+                <option>Minimum Score</option>
+                <option>Require ALL Enabled</option>
+              </select>
+            </label>
+            <label class="field">Min Score (1-8)
+              <input type="number" id="minScore" min="1" max="8" value="1">
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">Confluence Window (Bars)
+              <input type="number" id="setupWindow" min="1" max="15" value="5">
+            </label>
+            <label class="field">Signal Cooldown (Bars)
+              <input type="number" id="cooldownBars" min="1" max="50" value="5">
+            </label>
+          </div>
+
+          <div>
+            <div class="muted" style="margin-bottom:4px;">Active Strategies</div>
+            <div class="grid-2">
+              <label class="check"><input type="checkbox" id="useMSNR" checked> MSNR (RBS / SBR)</label>
+              <label class="check"><input type="checkbox" id="useSMC"> SMC (BOS + OB)</label>
+              <label class="check"><input type="checkbox" id="useICT"> ICT (FVG + KZ)</label>
+              <label class="check"><input type="checkbox" id="useQuarter"> Quarter Theory</label>
+              <label class="check"><input type="checkbox" id="useERL"> ERL Sweep</label>
+              <label class="check"><input type="checkbox" id="useIRL"> IRL &amp; EQ</label>
+              <label class="check"><input type="checkbox" id="useAlchemist"> Alchemist Model</label>
+              <label class="check"><input type="checkbox" id="useCRT_TS"> CRT &amp; Turtle Soup</label>
+            </div>
+          </div>
+
+          <div class="muted">Custom Parameters</div>
+          <div class="grid-3">
+            <label class="check"><input type="checkbox" id="useHtfTrend" checked> HTF Trend Filter</label>
+            <label class="field">Custom HTF Trend
+              <select id="htfTrendOpt">
+                <option value="1H (60m)">1H (60m)</option>
+                <option value="4H (240m)">4H (240m)</option>
+              </select>
+            </label>
+            <label class="field">Custom CRT TF
+              <select id="crtTfOpt">
+                <option value="1H (60m)">1H (60m)</option>
+                <option value="4H (240m)">4H (240m)</option>
+              </select>
+            </label>
+            <label class="field">MSNR Pivot Len
+              <input type="number" id="msnrLen" min="3" max="30" value="8">
+            </label>
+            <label class="field">SMC Lookback
+              <input type="number" id="smcLen" min="4" max="40" value="10">
+            </label>
+            <label class="field">Custom ERL Len
+              <input type="number" id="erlLen" min="10" max="100" value="24">
+            </label>
+            <label class="check"><input type="checkbox" id="useKillzones" checked> Restrict ICT KZ</label>
+            <label class="field">Quarter Mode
+              <select id="quarterMode">
+                <option>Auto</option>
+                <option>Manual</option>
+              </select>
+            </label>
+            <label class="field">Manual Q Step
+              <input type="number" id="customQStep" min="0.00001" step="0.01" value="2.5">
+            </label>
+          </div>
+
+          <div class="muted">Risk, Auto BE &amp; Win Rate</div>
+          <div class="grid-3">
+            <label class="field">TP Mode
+              <select id="tpMode">
+                <option>Fixed Risk:Reward</option>
+                <option>Strategy Target (ERL)</option>
+              </select>
+            </label>
+            <label class="field">WR Target
+              <select id="winRateTarget">
+                <option>TP2</option>
+                <option>TP1</option>
+              </select>
+            </label>
+            <label class="field">TP1 R:R
+              <input type="number" id="rr1" min="0.5" step="0.25" value="1.5">
+            </label>
+            <label class="field">TP2 R:R
+              <input type="number" id="rr2" min="1.0" step="0.25" value="3.0">
+            </label>
+            <label class="check"><input type="checkbox" id="useAutoBE" checked> Auto Break-Even</label>
+            <label class="field">BE Trigger
+              <select id="beTrigger">
+                <option>Custom R:R</option>
+                <option>TP1</option>
+              </select>
+            </label>
+            <label class="field">Custom BE R:R
+              <input type="number" id="beTriggerRR" min="0.25" step="0.25" value="1.0">
+            </label>
+            <label class="field">BE Offset (R)
+              <input type="number" id="beOffsetR" min="0" max="0.5" step="0.05" value="0.05">
+            </label>
+            <label class="field">Custom SL ATR Mult
+              <input type="number" id="slBufferMult" min="0.05" max="2.5" step="0.05" value="0.45">
+            </label>
+            <label class="field">Max SL (ATR Cap)
+              <input type="number" id="maxSlAtr" min="1" max="10" step="0.5" value="3.5">
+            </label>
+          </div>
+
+          <div class="muted">Alert Channels</div>
+          <div class="grid-2">
+            <label class="check"><input type="checkbox" id="soundEnabled" checked> Play Sound Chime</label>
+            <label class="field">Optional Webhook URL (JSON POST)
+              <input type="text" id="webhookUrl" placeholder="https://your-relay.example/hook">
+            </label>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button id="saveCfgBtn" class="ok">Save &amp; Recalculate</button>
+            <button id="resetCfgBtn">Reset Defaults</button>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <div class="right-col">
+    <div class="card">
+      <div class="card-hdr">
+        <span id="hudHeader">STRATEGY [CRYPTO]</span>
+        <span class="muted" id="hudWrHeader">WR TP2 (W-B-L)</span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Strategy</th><th class="c">Bias</th><th class="r">WR (W-B-L)</th></tr>
+        </thead>
+        <tbody id="hudBody"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <span>COMBINED STATS</span>
+        <span id="statsHeader" style="color:var(--be);">TP2 | BE ON</span>
+      </div>
+      <table>
+        <tbody id="statsBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const C_BULL = '#089981';
+const C_BEAR = '#f23645';
+const C_TP   = '#2962ff';
+const C_BE   = '#f59e0b';
+const C_GRAY = '#94a3b8';
+const C_MUTED = '#64748b';
+const C_WHITE = '#e2e8f0';
+
+const DEFAULTS = {
+  assetProfile: 'Auto-Detect (Gold / BTC / FX)',
+  confMode: 'Minimum Score',
+  minScore: 1,
+  setupWindow: 5,
+  cooldownBars: 5,
+  useMSNR: true,
+  useSMC: false,
+  useICT: false,
+  useQuarter: false,
+  useERL: false,
+  useIRL: false,
+  useAlchemist: false,
+  useCRT_TS: false,
+  useHtfTrend: true,
+  htfTrendOpt: '1H (60m)',
+  msnrLen: 8,
+  smcLen: 10,
+  useKillzones: true,
+  quarterMode: 'Auto',
+  customQStep: 2.5,
+  erlLen: 24,
+  crtTfOpt: '1H (60m)',
+  tpMode: 'Fixed Risk:Reward',
+  winRateTarget: 'TP2',
+  rr1: 1.5,
+  rr2: 3.0,
+  useAutoBE: true,
+  beTrigger: 'Custom R:R',
+  beTriggerRR: 1.0,
+  beOffsetR: 0.05,
+  slBufferMult: 0.45,
+  maxSlAtr: 3.5,
+  soundEnabled: true,
+  webhookUrl: ''
+};
+
+const TF_MS = {
+  '1m': 60000, '3m': 180000, '5m': 300000, '15m': 900000,
+  '30m': 1800000, '1h': 3600000, '4h': 14400000, '1d': 86400000
+};
+
+const STRAT_NAMES = ['MSNR', 'SMC (OB)', 'ICT (FVG)', 'Quarter', 'ERL Sweep', 'IRL & EQ', 'Alchemist', 'CRT & TS'];
+
+let state = {
+  symbol: 'BTCUSDT',
+  interval: '15m',
+  isCsvMode: false,
+  chartBars: [],
+  htf60Bars: [],
+  htf240Bars: [],
+  ws: null,
+  streamToken: 0,
+  bootLiveStartTime: Infinity,
+  alertedKeys: new Set(),
+  lastResult: null,
+  audioCtx: null,
+  logs: [],
+  mintick: 0.01
+};
+
+const nyFmt = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York',
+  hour12: false,
+  hour: '2-digit',
+  minute: '2-digit'
+});
+
+function getNYMinutes(ms) {
+  const parts = nyFmt.formatToParts(new Date(ms));
+  let h = Number(parts.find(p => p.type === 'hour').value);
+  const m = Number(parts.find(p => p.type === 'minute').value);
+  if (h === 24) h = 0;
+  return h * 60 + m;
+}
+
+function getMintick(symbol, samplePrice) {
+  const s = symbol.toUpperCase();
+  if (s.includes('JPY')) return 0.001;
+  if (s.includes('EUR') || s.includes('GBP') || s.includes('AUD') || s.includes('CAD') || s.includes('CHF')) return 0.0001;
+  if (samplePrice < 10) return 0.0001;
+  return 0.01;
+}
+
+function fmtPrice(p) {
+  if (!Number.isFinite(p)) return '-';
+  if (p >= 100) return p.toFixed(2);
+  const dec = Math.max(0, Math.round(-Math.log10(state.mintick)));
+  return p.toFixed(dec);
+}
+
+function readConfigFromUI() {
+  const g = id => document.getElementById(id);
+  return {
+    assetProfile: g('assetProfile').value,
+    confMode: g('confMode').value,
+    minScore: Math.max(1, Math.min(8, parseInt(g('minScore').value, 10) || 1)),
+    setupWindow: Math.max(1, Math.min(15, parseInt(g('setupWindow').value, 10) || 5)),
+    cooldownBars: Math.max(1, Math.min(50, parseInt(g('cooldownBars').value, 10) || 5)),
+    useMSNR: g('useMSNR').checked,
+    useSMC: g('useSMC').checked,
+    useICT: g('useICT').checked,
+    useQuarter: g('useQuarter').checked,
+    useERL: g('useERL').checked,
+    useIRL: g('useIRL').checked,
+    useAlchemist: g('useAlchemist').checked,
+    useCRT_TS: g('useCRT_TS').checked,
+    useHtfTrend: g('useHtfTrend').checked,
+    htfTrendOpt: g('htfTrendOpt').value,
+    msnrLen: Math.max(3, Math.min(30, parseInt(g('msnrLen').value, 10) || 8)),
+    smcLen: Math.max(4, Math.min(40, parseInt(g('smcLen').value, 10) || 10)),
+    useKillzones: g('useKillzones').checked,
+    quarterMode: g('quarterMode').value,
+    customQStep: Math.max(0.00001, parseFloat(g('customQStep').value) || 2.5),
+    erlLen: Math.max(10, Math.min(100, parseInt(g('erlLen').value, 10) || 24)),
+    crtTfOpt: g('crtTfOpt').value,
+    tpMode: g('tpMode').value,
+    winRateTarget: g('winRateTarget').value,
+    rr1: Math.max(0.5, parseFloat(g('rr1').value) || 1.5),
+    rr2: Math.max(1.0, parseFloat(g('rr2').value) || 3.0),
+    useAutoBE: g('useAutoBE').checked,
+    beTrigger: g('beTrigger').value,
+    beTriggerRR: Math.max(0.25, parseFloat(g('beTriggerRR').value) || 1.0),
+    beOffsetR: Math.max(0, Math.min(0.5, parseFloat(g('beOffsetR').value) || 0)),
+    slBufferMult: Math.max(0.05, Math.min(2.5, parseFloat(g('slBufferMult').value) || 0.45)),
+    maxSlAtr: Math.max(1, Math.min(10, parseFloat(g('maxSlAtr').value) || 3.5)),
+    soundEnabled: g('soundEnabled').checked,
+    webhookUrl: g('webhookUrl').value.trim()
+  };
+}
+
+function applyConfigToUI(cfg) {
+  const g = id => document.getElementById(id);
+  for (const [k, v] of Object.entries(cfg)) {
+    const el = g(k);
+    if (!el) continue;
+    if (el.type === 'checkbox') el.checked = Boolean(v);
+    else el.value = v;
+  }
+}
+
+function loadSavedConfig() {
+  try {
+    const raw = localStorage.getItem('pro_conf_cfg_v1');
+    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+  } catch (e) {}
+  return { ...DEFAULTS };
+}
+
+function saveConfig(cfg) {
+  try { localStorage.setItem('pro_conf_cfg_v1', JSON.stringify(cfg)); } catch (e) {}
+}
+
+function computeEMA(values, len) {
+  const out = new Array(values.length).fill(NaN);
+  if (values.length < len) return out;
+  let sum = 0;
+  for (let i = 0; i < len; i++) sum += values[i];
+  let ema = sum / len;
+  out[len - 1] = ema;
+  const alpha = 2 / (len + 1);
+  for (let i = len; i < values.length; i++) {
+    ema = alpha * values[i] + (1 - alpha) * ema;
+    out[i] = ema;
+  }
+  return out;
+}
+
+function computeATR(bars, len) {
+  const n = bars.length;
+  const out = new Array(n).fill(NaN);
+  if (n === 0) return out;
+  const tr = new Array(n);
+  tr[0] = bars[0].high - bars[0].low;
+  for (let i = 1; i < n; i++) {
+    const hl = bars[i].high - bars[i].low;
+    const hc = Math.abs(bars[i].high - bars[i - 1].close);
+    const lc = Math.abs(bars[i].low - bars[i - 1].close);
+    tr[i] = Math.max(hl, hc, lc);
+  }
+  if (n >= len) {
+    let sum = 0;
+    for (let i = 0; i < len; i++) sum += tr[i];
+    let rma = sum / len;
+    out[len - 1] = rma;
+    for (let i = len; i < n; i++) {
+      rma = (rma * (len - 1) + tr[i]) / len;
+      out[i] = rma;
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    if (Number.isNaN(out[i])) out[i] = bars[i].high - bars[i].low;
+  }
+  return out;
+}
+
+function pivotHigh(bars, idx, left, right) {
+  const p = idx - right;
+  if (p < left || p < 0 || idx >= bars.length) return NaN;
+  const val = bars[p].high;
+  for (let j = 1; j <= left; j++) {
+    if (val < bars[p - j].high) return NaN;
+  }
+  for (let j = 1; j <= right; j++) {
+    if (val <= bars[p + j].high) return NaN;
+  }
+  return val;
+}
+
+function pivotLow(bars, idx, left, right) {
+  const p = idx - right;
+  if (p < left || p < 0 || idx >= bars.length) return NaN;
+  const val = bars[p].low;
+  for (let j = 1; j <= left; j++) {
+    if (val > bars[p - j].low) return NaN;
+  }
+  for (let j = 1; j <= right; j++) {
+    if (val >= bars[p + j].low) return NaN;
+  }
+  return val;
+}
+
+function aggregateHTF(bars, tfMinutes) {
+  const bucketMs = tfMinutes * 60000;
+  const map = new Map();
+  for (const b of bars) {
+    const start = Math.floor(b.openTime / bucketMs) * bucketMs;
+    const prev = map.get(start);
+    if (!prev) {
+      map.set(start, { openTime: start, closeTime: start + bucketMs - 1, open: b.open, high: b.high, low: b.low, close: b.close });
+    } else {
+      prev.high = Math.max(prev.high, b.high);
+      prev.low = Math.min(prev.low, b.low);
+      prev.close = b.close;
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => a.openTime - b.openTime);
+}
+
+function buildHTFLookup(chartBars, htfBars) {
+  const closes = htfBars.map(b => b.close);
+  const ema = computeEMA(closes, 50);
+  const mapped = new Array(chartBars.length);
+  let j = -1;
+  for (let i = 0; i < chartBars.length; i++) {
+    const t = chartBars[i].openTime;
+    while (j + 1 < htfBars.length && htfBars[j + 1].closeTime < t) {
+      j++;
+    }
+    if (j >= 0) {
+      mapped[i] = { h: htfBars[j].high, l: htfBars[j].low, c: htfBars[j].close, e: ema[j] };
+    } else {
+      mapped[i] = { h: NaN, l: NaN, c: NaN, e: NaN };
+    }
+  }
+  return mapped;
+}
+
+function runEngine(bars, htf60, htf240, cfg, symbol, interval) {
+  const n = bars.length;
+  if (n === 0) return null;
+
+  const tkrUpper = symbol.toUpperCase();
+  const isGold = tkrUpper.includes('XAU') || tkrUpper.includes('GOLD') || tkrUpper.includes('PAXG');
+  const isCrypto = tkrUpper.includes('BTC') || tkrUpper.includes('ETH') || tkrUpper.includes('SOL') || (tkrUpper.endsWith('USDT') && !tkrUpper.startsWith('EUR'));
+
+  const activeProfile = cfg.assetProfile === 'Auto-Detect (Gold / BTC / FX)'
+    ? (isGold ? 'Gold (XAU/USD)' : isCrypto ? 'Crypto (BTC/USD)' : 'Forex / Indices')
+    : cfg.assetProfile;
+
+  const effKillzones = cfg.assetProfile === 'Custom (Manual)' ? cfg.useKillzones : (activeProfile === 'Crypto (BTC/USD)' ? false : true);
+  const effErlLen    = cfg.assetProfile === 'Custom (Manual)' ? cfg.erlLen : (activeProfile === 'Crypto (BTC/USD)' ? 48 : activeProfile === 'Gold (XAU/USD)' ? 24 : 20);
+  const effSlMult    = cfg.assetProfile === 'Custom (Manual)' ? cfg.slBufferMult : (activeProfile === 'Crypto (BTC/USD)' ? 0.75 : activeProfile === 'Gold (XAU/USD)' ? 0.45 : 0.35);
+  const use240Crt    = cfg.assetProfile === 'Custom (Manual)' ? (cfg.crtTfOpt === '4H (240m)') : (activeProfile === 'Crypto (BTC/USD)');
+  const use240Trend  = cfg.assetProfile === 'Custom (Manual)' ? (cfg.htfTrendOpt === '4H (240m)') : (activeProfile !== 'Gold (XAU/USD)');
+
+  const mintick = state.mintick;
+  const minRiskFloor = mintick * 5;
+  const atrArr = computeATR(bars, 14);
+  const h60Map = buildHTFLookup(bars, htf60.length ? htf60 : aggregateHTF(bars, 60));
+  const h240Map = buildHTFLookup(bars, htf240.length ? htf240 : aggregateHTF(bars, 240));
+  const isDWM = interval === '1d' || interval === '1w' || interval === '1M';
+
+  // Module state
+  let lastRes = NaN, lastSup = NaN, resBroken = false, supBroken = false;
+  let swingH = NaN, swingL = NaN, prevSwingH = NaN, prevSwingL = NaN;
+  let bullOBTop = NaN, bullOBBot = NaN, bullOBActive = false;
+  let bearOBTop = NaN, bearOBBot = NaN, bearOBActive = false;
+  let bullFvgTop = NaN, bullFvgBot = NaN, bullFvgActive = false;
+  let bearFvgTop = NaN, bearFvgBot = NaN, bearFvgActive = false;
+  let erlHigh = NaN, erlLow = NaN, lastSslSweepBar = -999, lastBslSweepBar = -999;
+  let irlHigh = NaN, irlLow = NaN;
+  let lastCrtBullBar = -999, lastCrtBearBar = -999;
+  let lastBullDispBar = -999, lastBearDispBar = -999;
+
+  // barssince tracking
+  let bsMsnrB = -1, bsSmcB = -1, bsIctB = -1, bsQB = -1, bsIrlB = -1, bsAlchB = -1;
+  let bsMsnrS = -1, bsSmcS = -1, bsIctS = -1, bsQS = -1, bsIrlS = -1, bsAlchS = -1;
+
+  let lastSignalBar = -999;
+
+  // Native array trackers (0..7 strats, 8 combined)
+  const trkDir = new Array(9).fill(0);
+  const trkEntry = new Array(9).fill(NaN);
+  const trkInitSl = new Array(9).fill(NaN);
+  const trkSl = new Array(9).fill(NaN);
+  const trkTp = new Array(9).fill(NaN);
+  const trkBeTrig = new Array(9).fill(NaN);
+  const trkBeActive = new Array(9).fill(false);
+  const trkEntryBar = new Array(9).fill(-999);
+  const trkWins = new Array(9).fill(0);
+  const trkBE = new Array(9).fill(0);
+  const trkLosses = new Array(9).fill(0);
+
+  const cmbF = [0, 0, 0, 0, 0]; // grossP, grossL, netR, peakR, maxDdR
+  const cmbI = new Array(10).fill(0);
+
+  function recordCmb(outcome, rVal, dir) {
+    if (outcome === 1) {
+      cmbF[0] += rVal;
+      const cw = cmbI[0] + 1;
+      cmbI[0] = cw; cmbI[1] = 0;
+      if (cw > cmbI[2]) cmbI[2] = cw;
+      if (dir === 1) cmbI[4]++; else cmbI[7]++;
+    } else if (outcome === 2) {
+      if (rVal > 0) cmbF[0] += rVal;
+      if (dir === 1) cmbI[5]++; else cmbI[8]++;
+    } else if (outcome === -1) {
+      cmbF[1] += Math.abs(rVal);
+      const cl = cmbI[1] + 1;
+      cmbI[1] = cl; cmbI[0] = 0;
+      if (cl > cmbI[3]) cmbI[3] = cl;
+      if (dir === 1) cmbI[6]++; else cmbI[9]++;
+    }
+    const netR = cmbF[0] - cmbF[1];
+    const peakR = Math.max(cmbF[3], netR);
+    const ddR = peakR - netR;
+    cmbF[2] = netR;
+    cmbF[3] = peakR;
+    if (ddR > cmbF[4]) cmbF[4] = ddR;
+  }
+
+  function track(idx, bullCond, bearCond, sLow, sHigh, barIdx, bar, atr) {
+    const d = trkDir[idx];
+    const eBar = trkEntryBar[idx];
+    const eV = trkEntry[idx];
+    const initSlV = trkInitSl[idx];
+    const slV = trkSl[idx];
+    const tpV = trkTp[idx];
+    const beTrigV = trkBeTrig[idx];
+    const beAct = trkBeActive[idx];
+    const riskV = Math.max(Number.isFinite(Math.abs(eV - initSlV)) ? Math.abs(eV - initSlV) : 0, minRiskFloor);
+
+    if (d !== 0 && barIdx > eBar) {
+      if (d === 1) {
+        if (bar.low <= slV) {
+          if (beAct) { trkBE[idx]++; if (idx === 8) recordCmb(2, cfg.beOffsetR, 1); }
+          else { trkLosses[idx]++; if (idx === 8) recordCmb(-1, -1.0, 1); }
+          trkDir[idx] = 0; trkBeActive[idx] = false;
+        } else if (bar.high >= tpV) {
+          trkWins[idx]++;
+          if (idx === 8) recordCmb(1, (tpV - eV) / riskV, 1);
+          trkDir[idx] = 0; trkBeActive[idx] = false;
+        } else if (cfg.useAutoBE && !beAct && bar.high >= beTrigV) {
+          trkSl[idx] = eV + riskV * cfg.beOffsetR;
+          trkBeActive[idx] = true;
+        }
+      } else if (d === -1) {
+        if (bar.high >= slV) {
+          if (beAct) { trkBE[idx]++; if (idx === 8) recordCmb(2, cfg.beOffsetR, -1); }
+          else { trkLosses[idx]++; if (idx === 8) recordCmb(-1, -1.0, -1); }
+          trkDir[idx] = 0; trkBeActive[idx] = false;
+        } else if (bar.low <= tpV) {
+          trkWins[idx]++;
+          if (idx === 8) recordCmb(1, (eV - tpV) / riskV, -1);
+          trkDir[idx] = 0; trkBeActive[idx] = false;
+        } else if (cfg.useAutoBE && !beAct && bar.low <= beTrigV) {
+          trkSl[idx] = eV - riskV * cfg.beOffsetR;
+          trkBeActive[idx] = true;
+        }
+      }
+    }
+
+    if (trkDir[idx] === 0 && barIdx >= 50 && (barIdx - eBar) >= cfg.cooldownBars) {
+      if (bullCond && !bearCond) {
+        const rawSl = sLow - atr * effSlMult;
+        const maxSl = bar.close - atr * cfg.maxSlAtr;
+        const finalSl = Math.max(rawSl, maxSl);
+        const risk = Math.max(bar.close - finalSl, minRiskFloor);
+        let tp1V, tp2V;
+        if (cfg.tpMode === 'Strategy Target (ERL)' && Number.isFinite(erlHigh) && erlHigh > bar.close + risk * cfg.rr1) {
+          tp2V = erlHigh; tp1V = bar.close + (tp2V - bar.close) * 0.5;
+        } else {
+          tp1V = bar.close + risk * cfg.rr1; tp2V = bar.close + risk * cfg.rr2;
+        }
+        const trigV = cfg.beTrigger === 'TP1' ? tp1V : (bar.close + risk * cfg.beTriggerRR);
+        trkDir[idx] = 1; trkEntry[idx] = bar.close; trkInitSl[idx] = finalSl;
+        trkSl[idx] = finalSl; trkTp[idx] = cfg.winRateTarget === 'TP1' ? tp1V : tp2V;
+        trkBeTrig[idx] = trigV; trkBeActive[idx] = false; trkEntryBar[idx] = barIdx;
+      } else if (bearCond && !bullCond) {
+        const rawSl = sHigh + atr * effSlMult;
+        const maxSl = bar.close + atr * cfg.maxSlAtr;
+        const finalSl = Math.min(rawSl, maxSl);
+        const risk = Math.max(finalSl - bar.close, minRiskFloor);
+        let tp1V, tp2V;
+        if (cfg.tpMode === 'Strategy Target (ERL)' && Number.isFinite(erlLow) && erlLow < bar.close - risk * cfg.rr1) {
+          tp2V = erlLow; tp1V = bar.close - (bar.close - tp2V) * 0.5;
+        } else {
+          tp1V = bar.close - risk * cfg.rr1; tp2V = bar.close - risk * cfg.rr2;
+        }
+        const trigV = cfg.beTrigger === 'TP1' ? tp1V : (bar.close - risk * cfg.beTriggerRR);
+        trkDir[idx] = -1; trkEntry[idx] = bar.close; trkInitSl[idx] = finalSl;
+        trkSl[idx] = finalSl; trkTp[idx] = cfg.winRateTarget === 'TP1' ? tp1V : tp2V;
+        trkBeTrig[idx] = trigV; trkBeActive[idx] = false; trkEntryBar[idx] = barIdx;
+      }
+    }
+  }
+
+  // Persistent visual/alert state
+  let activeDir = 0, entryLvl = NaN, slLvl = NaN, tp1Lvl = NaN, tp2Lvl = NaN, beTrigLvl = NaN, riskDistActive = NaN;
+  let tp1Hit = false, beHit = false, tradeState = 'WAITING';
+
+  const signals = [];
+  const beEvents = [];
+  const perBar = new Array(n);
+
+  for (let i = 0; i < n; i++) {
+    const bar = bars[i];
+    const prev = i >= 1 ? bars[i - 1] : null;
+    const prev2 = i >= 2 ? bars[i - 2] : null;
+    const atr = atrArr[i];
+
+    const phMSNR = pivotHigh(bars, i, cfg.msnrLen, cfg.msnrLen);
+    const plMSNR = pivotLow(bars, i, cfg.msnrLen, cfg.msnrLen);
+    const phSMC  = pivotHigh(bars, i, cfg.smcLen, cfg.smcLen);
+    const plSMC  = pivotLow(bars, i, cfg.smcLen, cfg.smcLen);
+    const phERL  = pivotHigh(bars, i, effErlLen, effErlLen);
+    const plERL  = pivotLow(bars, i, effErlLen, effErlLen);
+    const phIRL  = pivotHigh(bars, i, 3, 3);
+    const plIRL  = pivotLow(bars, i, 3, 3);
+
+    const htfCrt   = use240Crt ? h240Map[i] : h60Map[i];
+    const htfTrend = use240Trend ? h240Map[i] : h60Map[i];
+    const crtH = htfCrt.h, crtL = htfCrt.l;
+    const htfClose = htfTrend.c, htfEma = htfTrend.e;
+
+    const htfBullOk = !cfg.useHtfTrend || Number.isNaN(htfClose) || Number.isNaN(htfEma) || htfClose > htfEma;
+    const htfBearOk = !cfg.useHtfTrend || Number.isNaN(htfClose) || Number.isNaN(htfEma) || htfClose < htfEma;
+
+    // 1. MSNR
+    if (!Number.isNaN(phMSNR)) { lastRes = phMSNR; resBroken = false; }
+    if (!Number.isNaN(plMSNR)) { lastSup = plMSNR; supBroken = false; }
+    if (i >= 1 && !Number.isNaN(lastRes) && bar.close > lastRes && prev.close <= lastRes) resBroken = true;
+    if (i >= 1 && !Number.isNaN(lastSup) && bar.close < lastSup && prev.close >= lastSup) supBroken = true;
+    const msnrTol = atr * 0.30;
+    const msnrRawBull = !Number.isNaN(lastRes) && resBroken && bar.low <= lastRes + msnrTol && bar.close > lastRes && bar.close > bar.open;
+    const msnrRawBear = !Number.isNaN(lastSup) && supBroken && bar.high >= lastSup - msnrTol && bar.close < lastSup && bar.close < bar.open;
+
+    // 2. SMC
+    if (!Number.isNaN(phSMC)) swingH = phSMC;
+    if (!Number.isNaN(plSMC)) swingL = plSMC;
+    const rawCrossOverH = i >= 1 && !Number.isNaN(swingH) && !Number.isNaN(prevSwingH) && bar.close > swingH && prev.close <= prevSwingH;
+    const rawCrossUnderL = i >= 1 && !Number.isNaN(swingL) && !Number.isNaN(prevSwingL) && bar.close < swingL && prev.close >= prevSwingL;
+    prevSwingH = swingH;
+    prevSwingL = swingL;
+
+    const smcBullBos = !Number.isNaN(swingH) && rawCrossOverH;
+    const smcBearBos = !Number.isNaN(swingL) && rawCrossUnderL;
+    const lookbackLimit = Math.min(cfg.smcLen, i);
+
+    if (smcBullBos && lookbackLimit >= 1) {
+      let lowestObLow = NaN;
+      for (let k = 1; k <= lookbackLimit; k++) {
+        const bk = bars[i - k];
+        if (bk.close < bk.open) {
+          if (Number.isNaN(lowestObLow) || bk.low < lowestObLow) {
+            lowestObLow = bk.low; bullOBTop = bk.high; bullOBBot = bk.low; bullOBActive = true;
+          }
+        }
+      }
+    }
+    if (smcBearBos && lookbackLimit >= 1) {
+      let highestObHigh = NaN;
+      for (let k = 1; k <= lookbackLimit; k++) {
+        const bk = bars[i - k];
+        if (bk.close > bk.open) {
+          if (Number.isNaN(highestObHigh) || bk.high > highestObHigh) {
+            highestObHigh = bk.high; bearOBTop = bk.high; bearOBBot = bk.low; bearOBActive = true;
+          }
+        }
+      }
+    }
+    if (bullOBActive && bar.close < bullOBBot) bullOBActive = false;
+    if (bearOBActive && bar.close > bearOBTop) bearOBActive = false;
+    const smcRawBull = bullOBActive && bar.low <= bullOBTop && bar.close >= bullOBBot && bar.close > bar.open;
+    const smcRawBear = bearOBActive && bar.high >= bearOBBot && bar.close <= bearOBTop && bar.close < bar.open;
+
+    // 3. ICT
+    if (i >= 2 && bar.low > prev2.high && prev.close > prev.open) {
+      bullFvgTop = bar.low; bullFvgBot = prev2.high; bullFvgActive = true;
+    }
+    if (i >= 2 && bar.high < prev2.low && prev.close < prev.open) {
+      bearFvgTop = prev2.low; bearFvgBot = bar.high; bearFvgActive = true;
+    }
+    if (bullFvgActive && bar.close < bullFvgBot) bullFvgActive = false;
+    if (bearFvgActive && bar.close > bearFvgTop) bearFvgActive = false;
+    const nyMin = getNYMinutes(bar.openTime);
+    const inLondon = nyMin >= 120 && nyMin < 300;
+    const inNYAM = nyMin >= 510 && nyMin < 660;
+    const kzOk = !effKillzones || isDWM || inLondon || inNYAM;
+    const ictRawBull = kzOk && bullFvgActive && bar.low <= bullFvgTop && bar.close >= bullFvgBot && bar.close > bar.open;
+    const ictRawBear = kzOk && bearFvgActive && bar.high >= bearFvgBot && bar.close <= bearFvgTop && bar.close < bar.open;
+
+    // 4. Quarter Theory
+    const autoStep = bar.close < 5.0 ? 0.0025 : bar.close < 200.0 ? 0.25 : bar.close < 10000.0 ? 2.5 : 25.0;
+    const qStep = cfg.quarterMode === 'Auto' ? autoStep : cfg.customQStep;
+    const nearestQuarter = Math.round(bar.close / qStep) * qStep;
+    const qTol = atr * 0.25;
+    const quarterRawBull = bar.low <= nearestQuarter + qTol && bar.close > nearestQuarter && bar.close > bar.open;
+    const quarterRawBear = bar.high >= nearestQuarter - qTol && bar.close < nearestQuarter && bar.close < bar.open;
+
+    // 5. ERL
+    if (!Number.isNaN(phERL)) erlHigh = phERL;
+    if (!Number.isNaN(plERL)) erlLow = plERL;
+    const sslSweep = i >= 1 && !Number.isNaN(erlLow) && ((bar.low < erlLow && bar.close > erlLow) || (prev.low < erlLow && prev.close <= erlLow && bar.close > erlLow));
+    const bslSweep = i >= 1 && !Number.isNaN(erlHigh) && ((bar.high > erlHigh && bar.close < erlHigh) || (prev.high > erlHigh && prev.close >= erlHigh && bar.close < erlHigh));
+    if (sslSweep) lastSslSweepBar = i;
+    if (bslSweep) lastBslSweepBar = i;
+    const erlRawBull = (i - lastSslSweepBar) <= cfg.setupWindow && bar.close > bar.open;
+    const erlRawBear = (i - lastBslSweepBar) <= cfg.setupWindow && bar.close < bar.open;
+
+    // 6. IRL
+    if (!Number.isNaN(phIRL)) irlHigh = phIRL;
+    if (!Number.isNaN(plIRL)) irlLow = plIRL;
+    const hasRange = !Number.isNaN(erlHigh) && !Number.isNaN(erlLow);
+    const eqLevel = hasRange ? (erlHigh + erlLow) / 2.0 : bar.close;
+    const insideDealingRange = hasRange && bar.close < erlHigh && bar.close > erlLow;
+    const irlTapBull = (!Number.isNaN(irlLow) && bar.low <= irlLow && bar.close > irlLow) || (hasRange && bar.low <= eqLevel && bar.close > eqLevel);
+    const irlTapBear = (!Number.isNaN(irlHigh) && bar.high >= irlHigh && bar.close < irlHigh) || (hasRange && bar.high >= eqLevel && bar.close < eqLevel);
+    const irlRawBull = insideDealingRange && irlTapBull && bar.close > bar.open;
+    const irlRawBear = insideDealingRange && irlTapBear && bar.close < bar.open;
+
+    // 7. CRT & TS
+    const crtSweepLow = i >= 1 && !Number.isNaN(crtL) && ((bar.low < crtL && bar.close > crtL) || (prev.low < crtL && prev.close <= crtL && bar.close > crtL));
+    const crtSweepHigh = i >= 1 && !Number.isNaN(crtH) && ((bar.high > crtH && bar.close < crtH) || (prev.high > crtH && prev.close >= crtH && bar.close < crtH));
+    if (crtSweepLow) lastCrtBullBar = i;
+    if (crtSweepHigh) lastCrtBearBar = i;
+    const crtTsRawBull = (i - lastCrtBullBar) <= cfg.setupWindow && bar.close > bar.open;
+    const crtTsRawBear = (i - lastCrtBearBar) <= cfg.setupWindow && bar.close < bar.open;
+
+    // 8. Alchemist
+    const recentSweepBull = (i - lastSslSweepBar <= cfg.setupWindow + 2) || (i - lastCrtBullBar <= cfg.setupWindow + 2);
+    const recentSweepBear = (i - lastBslSweepBar <= cfg.setupWindow + 2) || (i - lastCrtBearBar <= cfg.setupWindow + 2);
+    const bullDisplacement = bar.close > bar.open && (bar.close - bar.open) > (atr * 0.75);
+    const bearDisplacement = bar.close < bar.open && (bar.open - bar.close) > (atr * 0.75);
+    if (recentSweepBull && bullDisplacement) lastBullDispBar = i;
+    if (recentSweepBear && bearDisplacement) lastBearDispBar = i;
+    const alchemistRawBull = (i - lastBullDispBar) <= cfg.setupWindow && bar.close <= eqLevel && bar.close > bar.open;
+    const alchemistRawBear = (i - lastBearDispBar) <= cfg.setupWindow && bar.close >= eqLevel && bar.close < bar.open;
+
+    // Confluence window
+    if (msnrRawBull) bsMsnrB = i;
+    if (smcRawBull) bsSmcB = i;
+    if (ictRawBull) bsIctB = i;
+    if (quarterRawBull) bsQB = i;
+    if (irlRawBull) bsIrlB = i;
+    if (alchemistRawBull) bsAlchB = i;
+
+    if (msnrRawBear) bsMsnrS = i;
+    if (smcRawBear) bsSmcS = i;
+    if (ictRawBear) bsIctS = i;
+    if (quarterRawBear) bsQS = i;
+    if (irlRawBear) bsIrlS = i;
+    if (alchemistRawBear) bsAlchS = i;
+
+    const isBullBar = bar.close > bar.open;
+    const isBearBar = bar.close < bar.open;
+
+    const msnrBull = isBullBar && bsMsnrB >= 0 && (i - bsMsnrB) < cfg.setupWindow;
+    const smcBull = isBullBar && bsSmcB >= 0 && (i - bsSmcB) < cfg.setupWindow;
+    const ictBull = isBullBar && bsIctB >= 0 && (i - bsIctB) < cfg.setupWindow;
+    const quarterBull = isBullBar && bsQB >= 0 && (i - bsQB) < cfg.setupWindow;
+    const erlBull = erlRawBull;
+    const irlBull = isBullBar && bsIrlB >= 0 && (i - bsIrlB) < cfg.setupWindow;
+    const alchemistBull = isBullBar && bsAlchB >= 0 && (i - bsAlchB) < cfg.setupWindow;
+    const crtTsBull = crtTsRawBull;
+
+    const msnrBear = isBearBar && bsMsnrS >= 0 && (i - bsMsnrS) < cfg.setupWindow;
+    const smcBear = isBearBar && bsSmcS >= 0 && (i - bsSmcS) < cfg.setupWindow;
+    const ictBear = isBearBar && bsIctS >= 0 && (i - bsIctS) < cfg.setupWindow;
+    const quarterBear = isBearBar && bsQS >= 0 && (i - bsQS) < cfg.setupWindow;
+    const erlBear = erlRawBear;
+    const irlBear = isBearBar && bsIrlS >= 0 && (i - bsIrlS) < cfg.setupWindow;
+    const alchemistBear = isBearBar && bsAlchS >= 0 && (i - bsAlchS) < cfg.setupWindow;
+    const crtTsBear = crtTsRawBear;
+
+    const flagsEn = [cfg.useMSNR, cfg.useSMC, cfg.useICT, cfg.useQuarter, cfg.useERL, cfg.useIRL, cfg.useAlchemist, cfg.useCRT_TS];
+    const flagsB = [msnrBull, smcBull, ictBull, quarterBull, erlBull, irlBull, alchemistBull, crtTsBull];
+    const flagsS = [msnrBear, smcBear, ictBear, quarterBear, erlBear, irlBear, alchemistBear, crtTsBear];
+
+    let enabledCount = 0, bullScore = 0, bearScore = 0;
+    for (let s = 0; s < 8; s++) {
+      if (flagsEn[s]) {
+        enabledCount++;
+        if (flagsB[s]) bullScore++;
+        if (flagsS[s]) bearScore++;
+      }
+    }
+
+    const requiredCount = cfg.confMode === 'Require ALL Enabled' ? Math.max(1, enabledCount) : Math.min(cfg.minScore, Math.max(1, enabledCount));
+    const canFire = i >= 50 && enabledCount > 0 && (i - lastSignalBar) >= cfg.cooldownBars;
+    const buySignal = canFire && htfBullOk && bullScore >= requiredCount && bullScore > bearScore;
+    const sellSignal = canFire && htfBearOk && bearScore >= requiredCount && bearScore > bullScore;
+
+    const baseLow = i >= 1 ? Math.min(bar.low, prev.low) : bar.low;
+    const baseHigh = i >= 1 ? Math.max(bar.high, prev.high) : bar.high;
+
+    const smcLow = (!Number.isNaN(bullOBBot) && bullOBBot < bar.close) ? Math.min(baseLow, bullOBBot) : baseLow;
+    const smcHigh = (!Number.isNaN(bearOBTop) && bearOBTop > bar.close) ? Math.max(baseHigh, bearOBTop) : baseHigh;
+    const ictLow = (!Number.isNaN(bullFvgBot) && bullFvgBot < bar.close) ? Math.min(baseLow, bullFvgBot) : baseLow;
+    const ictHigh = (!Number.isNaN(bearFvgTop) && bearFvgTop > bar.close) ? Math.max(baseHigh, bearFvgTop) : baseHigh;
+    const erlSLow = (!Number.isNaN(erlLow) && erlLow < bar.close) ? Math.min(baseLow, erlLow) : baseLow;
+    const erlSHigh = (!Number.isNaN(erlHigh) && erlHigh > bar.close) ? Math.max(baseHigh, erlHigh) : baseHigh;
+    const crtSLow = (!Number.isNaN(crtL) && crtL < bar.close) ? Math.min(baseLow, crtL) : baseLow;
+    const crtSHigh = (!Number.isNaN(crtH) && crtH > bar.close) ? Math.max(baseHigh, crtH) : baseHigh;
+
+    const combLow = Math.min(baseLow, Math.min(cfg.useSMC ? smcLow : baseLow, Math.min(cfg.useERL ? erlSLow : baseLow, cfg.useCRT_TS ? crtSLow : baseLow)));
+    const combHigh = Math.max(baseHigh, Math.max(cfg.useSMC ? smcHigh : baseHigh, Math.max(cfg.useERL ? erlSHigh : baseHigh, cfg.useCRT_TS ? crtSHigh : baseHigh)));
+
+    track(0, msnrBull, msnrBear, baseLow, baseHigh, i, bar, atr);
+    track(1, smcBull, smcBear, smcLow, smcHigh, i, bar, atr);
+    track(2, ictBull, ictBear, ictLow, ictHigh, i, bar, atr);
+    track(3, quarterBull, quarterBear, baseLow, baseHigh, i, bar, atr);
+    track(4, erlBull, erlBear, erlSLow, erlSHigh, i, bar, atr);
+    track(5, irlBull, irlBear, baseLow, baseHigh, i, bar, atr);
+    track(6, alchemistBull, alchemistBear, erlSLow, erlSHigh, i, bar, atr);
+    track(7, crtTsBull, crtTsBear, crtSLow, crtSHigh, i, bar, atr);
+    track(8, buySignal, sellSignal, combLow, combHigh, i, bar, atr);
+
+    if (buySignal) {
+      lastSignalBar = i; activeDir = 1; entryLvl = bar.close; tp1Hit = false; beHit = false; tradeState = 'ACTIVE';
+      const rawSl = combLow - atr * effSlMult;
+      const maxSl = entryLvl - atr * cfg.maxSlAtr;
+      slLvl = Math.max(rawSl, maxSl);
+      const riskDist = Math.max(entryLvl - slLvl, minRiskFloor);
+      riskDistActive = riskDist;
+      if (cfg.tpMode === 'Strategy Target (ERL)' && !Number.isNaN(erlHigh) && erlHigh > entryLvl + riskDist * cfg.rr1) {
+        tp2Lvl = erlHigh; tp1Lvl = entryLvl + (tp2Lvl - entryLvl) * 0.5;
+      } else {
+        tp1Lvl = entryLvl + riskDist * cfg.rr1; tp2Lvl = entryLvl + riskDist * cfg.rr2;
+      }
+      beTrigLvl = cfg.beTrigger === 'TP1' ? tp1Lvl : (entryLvl + riskDist * cfg.beTriggerRR);
+      const fired = STRAT_NAMES.filter((_, s) => flagsEn[s] && flagsB[s]);
+      signals.push({ barIdx: i, openTime: bar.openTime, dir: 'BUY', score: bullScore, enabledCount, entry: entryLvl, sl: slLvl, tp1: tp1Lvl, tp2: tp2Lvl, beTrig: beTrigLvl, fired });
+    }
+
+    if (sellSignal) {
+      lastSignalBar = i; activeDir = -1; entryLvl = bar.close; tp1Hit = false; beHit = false; tradeState = 'ACTIVE';
+      const rawSl = combHigh + atr * effSlMult;
+      const maxSl = entryLvl + atr * cfg.maxSlAtr;
+      slLvl = Math.min(rawSl, maxSl);
+      const riskDist = Math.max(slLvl - entryLvl, minRiskFloor);
+      riskDistActive = riskDist;
+      if (cfg.tpMode === 'Strategy Target (ERL)' && !Number.isNaN(erlLow) && erlLow < entryLvl - riskDist * cfg.rr1) {
+        tp2Lvl = erlLow; tp1Lvl = entryLvl - (entryLvl - tp2Lvl) * 0.5;
+      } else {
+        tp1Lvl = entryLvl - riskDist * cfg.rr1; tp2Lvl = entryLvl - riskDist * cfg.rr2;
+      }
+      beTrigLvl = cfg.beTrigger === 'TP1' ? tp1Lvl : (entryLvl - riskDist * cfg.beTriggerRR);
+      const fired = STRAT_NAMES.filter((_, s) => flagsEn[s] && flagsS[s]);
+      signals.push({ barIdx: i, openTime: bar.openTime, dir: 'SELL', score: bearScore, enabledCount, entry: entryLvl, sl: slLvl, tp1: tp1Lvl, tp2: tp2Lvl, beTrig: beTrigLvl, fired });
+    }
+
+    let beTriggeredThisBar = false;
+    const isOpenTrade = tradeState === 'ACTIVE' || tradeState === 'TP1 HIT' || tradeState === 'BE ACTIVE' || tradeState === 'TP1 + BE';
+
+    if (activeDir === 1 && !buySignal && isOpenTrade) {
+      if (bar.low <= slLvl) tradeState = beHit ? 'BE EXIT' : 'SL HIT';
+      else if (bar.high >= tp2Lvl) tradeState = 'TP2 HIT';
+      else {
+        if (bar.high >= tp1Lvl && !tp1Hit) tp1Hit = true;
+        if (cfg.useAutoBE && !beHit && bar.high >= beTrigLvl) {
+          beHit = true;
+          slLvl = entryLvl + riskDistActive * cfg.beOffsetR;
+          beTriggeredThisBar = true;
+          beEvents.push({ barIdx: i, openTime: bar.openTime, dir: 'LONG BE', price: slLvl, entry: entryLvl });
+        }
+        tradeState = tp1Hit ? (beHit ? 'TP1 + BE' : 'TP1 HIT') : (beHit ? 'BE ACTIVE' : 'ACTIVE');
+      }
+    }
+
+    if (activeDir === -1 && !sellSignal && isOpenTrade) {
+      if (bar.high >= slLvl) tradeState = beHit ? 'BE EXIT' : 'SL HIT';
+      else if (bar.low <= tp2Lvl) tradeState = 'TP2 HIT';
+      else {
+        if (bar.low <= tp1Lvl && !tp1Hit) tp1Hit = true;
+        if (cfg.useAutoBE && !beHit && bar.low <= beTrigLvl) {
+          beHit = true;
+          slLvl = entryLvl - riskDistActive * cfg.beOffsetR;
+          beTriggeredThisBar = true;
+          beEvents.push({ barIdx: i, openTime: bar.openTime, dir: 'SHORT BE', price: slLvl, entry: entryLvl });
+        }
+        tradeState = tp1Hit ? (beHit ? 'TP1 + BE' : 'TP1 HIT') : (beHit ? 'BE ACTIVE' : 'ACTIVE');
+      }
+    }
+
+    perBar[i] = {
+      openTime: bar.openTime,
+      buySignal, sellSignal, beTriggeredThisBar,
+      bullScore, bearScore, enabledCount, flagsEn, flagsB, flagsS,
+      htfBullOk, htfBearOk, activeDir, entryLvl, slLvl, tp1Lvl, tp2Lvl, beTrigLvl, beHit, tradeState
+    };
+  }
+
+  return {
+    activeProfile, use240Trend, effKillzones, effErlLen, effSlMult,
+    trkWins, trkBE, trkLosses, cmbF, cmbI, signals, beEvents,
+    lastBar: bars[n - 1],
+    lastState: perBar[n - 1],
+    perBar,
+    cfg
+  };
+}
+
+function wrText(w, b, l) {
+  const dec = w + l, tot = w + b + l;
+  if (tot === 0) return '0-0-0 (-)';
+  return (dec === 0 ? '- ' : (w * 100 / dec).toFixed(1) + '% ') + `(${w}-${b}-${l})`;
+}
+
+function wrColor(w, b, l) {
+  const dec = w + l;
+  if (dec === 0) return b > 0 ? C_BE : C_MUTED;
+  const wr = w * 100 / dec;
+  return wr >= 55 ? C_BULL : wr >= 45 ? C_BE : C_BEAR;
+}
+
+function pctColor(pct, hi, mid) {
+  if (!Number.isFinite(pct)) return C_MUTED;
+  return pct >= hi ? C_BULL : pct >= mid ? C_BE : C_BEAR;
+}
+
+function renderTables(res) {
+  if (!res) return;
+  const ls = res.lastState;
+  const cfg = res.cfg;
+  const modeBadge = res.activeProfile === 'Gold (XAU/USD)' ? 'GOLD' : res.activeProfile === 'Crypto (BTC/USD)' ? 'CRYPTO' : res.activeProfile === 'Forex / Indices' ? 'FOREX' : 'CUSTOM';
+  document.getElementById('hudHeader').textContent = `STRATEGY [${modeBadge}]`;
+  document.getElementById('hudWrHeader').textContent = `WR ${cfg.winRateTarget} (W-B-L)`;
+
+  let rows = '';
+  for (let i = 0; i < 8; i++) {
+    const en = ls.flagsEn[i], b = ls.flagsB[i], s = ls.flagsS[i];
+    const bias = !en ? 'OFF' : b ? 'BUY ▲' : s ? 'SELL ▼' : 'WAIT •';
+    const bCol = !en ? C_MUTED : b ? C_BULL : s ? C_BEAR : C_GRAY;
+    rows += `<tr>
+      <td style="color:${C_GRAY}">${STRAT_NAMES[i]}</td>
+      <td class="c" style="color:${bCol}; font-weight:600;">${bias}</td>
+      <td class="r" style="color:${wrColor(res.trkWins[i], res.trkBE[i], res.trkLosses[i])}">${wrText(res.trkWins[i], res.trkBE[i], res.trkLosses[i])}</td>
+    </tr>`;
+  }
+
+  const htfLabel = res.use240Trend ? '4H' : '1H';
+  const htfTag = !cfg.useHtfTrend ? 'HTF: OFF' : ls.htfBullOk ? `${htfLabel}: BULL ▲` : `${htfLabel}: BEAR ▼`;
+  const stCol = ls.tradeState === 'SL HIT' ? C_BEAR : (ls.tradeState === 'BE EXIT' || ls.tradeState === 'BE ACTIVE' || ls.tradeState === 'TP1 + BE') ? C_BE : (ls.tradeState === 'TP1 HIT' || ls.tradeState === 'TP2 HIT') ? C_BULL : C_WHITE;
+
+  rows += `<tr style="background:#1e222d; font-weight:600;">
+    <td>COMBINED</td>
+    <td class="c">${ls.bullScore}B / ${ls.bearScore}S</td>
+    <td class="r" style="color:${wrColor(res.trkWins[8], res.trkBE[8], res.trkLosses[8])}">${wrText(res.trkWins[8], res.trkBE[8], res.trkLosses[8])}</td>
+  </tr>
+  <tr>
+    <td style="color:${C_GRAY}">STATUS</td>
+    <td class="c" style="color:${stCol}; font-weight:600;">${ls.tradeState}</td>
+    <td class="r" style="color:${ls.htfBullOk ? C_BULL : C_BEAR}">${htfTag}</td>
+  </tr>
+  <tr>
+    <td style="color:${C_GRAY}">${ls.beHit ? 'Entry / BE' : 'Entry / SL'}</td>
+    <td class="c">${fmtPrice(ls.entryLvl)}</td>
+    <td class="r" style="color:${ls.beHit ? C_BE : C_BEAR}">${fmtPrice(ls.slLvl)}</td>
+  </tr>
+  <tr>
+    <td style="color:${C_GRAY}">TP1 / TP2</td>
+    <td class="c" style="color:${C_TP}">${fmtPrice(ls.tp1Lvl)}</td>
+    <td class="r" style="color:${C_BULL}">${fmtPrice(ls.tp2Lvl)}</td>
+  </tr>`;
+  document.getElementById('hudBody').innerHTML = rows;
+
+  // Stats table
+  const w8 = res.trkWins[8], b8 = res.trkBE[8], l8 = res.trkLosses[8];
+  const tot8 = w8 + b8 + l8, dec8 = w8 + l8;
+  const [grossP, grossL, netR, , maxDd] = res.cmbF;
+  const [, , maxWS, maxLS, lW, lB, lL, sW, sB, sL] = res.cmbI;
+  const wrExcl = dec8 > 0 ? w8 * 100 / dec8 : NaN;
+  const noLossRt = tot8 > 0 ? (w8 + b8) * 100 / tot8 : NaN;
+  const lWr = (lW + lL) > 0 ? lW * 100 / (lW + lL) : NaN;
+  const sWr = (sW + sL) > 0 ? sW * 100 / (sW + sL) : NaN;
+  const pfTxt = tot8 === 0 ? '-' : grossL === 0 ? (grossP > 0 ? '∞' : '0.00') : (grossP / grossL).toFixed(2);
+  const pfVal = grossL > 0 ? grossP / grossL : 0;
+  const pfCol = tot8 === 0 ? C_MUTED : grossL === 0 ? (grossP > 0 ? C_BULL : C_MUTED) : pfVal >= 1.5 ? C_BULL : pfVal >= 1.0 ? C_BE : C_BEAR;
+  const expTxt = tot8 === 0 ? '-' : `${netR >= 0 ? '+' : ''}${(netR / tot8).toFixed(2)}R`;
+  const netTxt = tot8 === 0 ? '0.00R' : `${netR >= 0 ? '+' : ''}${netR.toFixed(2)}R`;
+  const ddTxt = maxDd === 0 ? '0.00R' : `-${maxDd.toFixed(2)}R`;
+  const beRule = !cfg.useAutoBE ? 'OFF' : `${cfg.beTrigger === 'TP1' ? 'TP1' : cfg.beTriggerRR + 'R'} (+${cfg.beOffsetR}R)`;
+
+  const statsHdr = document.getElementById('statsHeader');
+  statsHdr.textContent = `${cfg.winRateTarget} | ${cfg.useAutoBE ? 'BE ON' : 'BE OFF'}`;
+  statsHdr.style.color = cfg.useAutoBE ? C_BE : C_GRAY;
+
+  const statRows = [
+    ['Total (W-B-L)', `${tot8} (${w8}-${b8}-${l8})`, C_WHITE],
+    ['Win Rate (Excl. BE)', Number.isFinite(wrExcl) ? wrExcl.toFixed(1) + '%' : '-', pctColor(wrExcl, 55, 45)],
+    ['No-Loss Rate (W+BE)', Number.isFinite(noLossRt) ? noLossRt.toFixed(1) + '%' : '-', pctColor(noLossRt, 65, 50)],
+    ['Net Return (R)', netTxt, tot8 === 0 ? C_MUTED : netR > 0 ? C_BULL : netR < 0 ? C_BEAR : C_GRAY],
+    ['Profit Factor', pfTxt, pfCol],
+    ['Expectancy / Trade', expTxt, tot8 === 0 ? C_MUTED : netR > 0 ? C_BULL : netR < 0 ? C_BEAR : C_GRAY],
+    ['Max Drawdown (R)', ddTxt, maxDd === 0 ? C_MUTED : C_BEAR],
+    ['Long WR (W-B-L)', wrText(lW, lB, lL), pctColor(lWr, 55, 45)],
+    ['Short WR (W-B-L)', wrText(sW, sB, sL), pctColor(sWr, 55, 45)],
+    ['Max Streak (W / L)', `${maxWS}W / ${maxLS}L`, C_WHITE],
+    ['Auto BE Rule', beRule, cfg.useAutoBE ? C_BE : C_MUTED]
+  ];
+  document.getElementById('statsBody').innerHTML = statRows.map(([k, v, c]) =>
+    `<tr><td style="color:${C_GRAY}">${k}</td><td class="r" style="color:${c}; font-weight:600;">${v}</td></tr>`
+  ).join('');
+
+  document.getElementById('livePrice').textContent = fmtPrice(res.lastBar.close);
+}
+
+function drawChart(res) {
+  const wrap = document.getElementById('chartWrap');
+  const show = document.getElementById('showChartToggle').checked;
+  wrap.style.display = show ? 'block' : 'none';
+  if (!show || !res || state.chartBars.length === 0) return;
+
+  const canvas = document.getElementById('chart');
+  const dpr = window.devicePixelRatio || 1;
+  const rect = wrap.getBoundingClientRect();
+  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const W = rect.width, H = rect.height;
+  const padL = 10, padR = 72, padT = 18, padB = 22;
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+
+  const bars = state.chartBars;
+  const count = Math.min(90, bars.length);
+  const start = bars.length - count;
+
+  let lo = Infinity, hi = -Infinity;
+  for (let i = start; i < bars.length; i++) {
+    lo = Math.min(lo, bars[i].low);
+    hi = Math.max(hi, bars[i].high);
+  }
+  const ls = res.lastState;
+  if (ls.activeDir !== 0 && Number.isFinite(ls.slLvl) && Number.isFinite(ls.tp2Lvl)) {
+    const span = hi - lo;
+    const isNear = v => v >= lo - span * 0.6 && v <= hi + span * 0.6;
+    if (isNear(ls.slLvl)) { lo = Math.min(lo, ls.slLvl); hi = Math.max(hi, ls.slLvl); }
+    if (isNear(ls.tp2Lvl)) { lo = Math.min(lo, ls.tp2Lvl); hi = Math.max(hi, ls.tp2Lvl); }
+  }
+  const pad = Math.max((hi - lo) * 0.08, state.mintick * 5);
+  lo -= pad; hi += pad;
+  const yOf = p => padT + ((hi - p) / (hi - lo)) * chartH;
+  const stepX = chartW / Math.max(count, 1);
+
+  ctx.clearRect(0, 0, W, H);
+
+  // Grid
+  ctx.strokeStyle = '#1b202c';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#64748b';
+  ctx.font = '10px sans-serif';
+  for (let g = 0; g <= 4; g++) {
+    const p = lo + (hi - lo) * (g / 4);
+    const y = yOf(p);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillText(fmtPrice(p), W - padR + 6, y + 3);
+  }
+
+  // Active levels
+  if (ls.activeDir !== 0) {
+    const levels = [
+      { p: ls.entryLvl, c: '#94a3b8', lbl: 'ENT', dash: [2, 2] },
+      { p: ls.slLvl, c: ls.beHit ? C_BE : C_BEAR, lbl: ls.beHit ? 'BE' : 'SL', dash: ls.beHit ? [4, 3] : [] },
+      { p: ls.tp1Lvl, c: C_TP, lbl: 'TP1', dash: [4, 3] },
+      { p: ls.tp2Lvl, c: C_BULL, lbl: 'TP2', dash: [] }
+    ];
+    for (const lv of levels) {
+      if (!Number.isFinite(lv.p) || lv.p < lo || lv.p > hi) continue;
+      const y = yOf(lv.p);
+      ctx.save();
+      ctx.strokeStyle = lv.c;
+      ctx.setLineDash(lv.dash);
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = lv.c;
+      ctx.fillRect(W - padR + 2, y - 7, 66, 14);
+      ctx.fillStyle = lv.c === C_BE ? '#000' : '#fff';
+      ctx.fillText(`${lv.lbl} ${fmtPrice(lv.p)}`, W - padR + 4, y + 3);
+    }
+  }
+
+  // Candles
+  const cw = Math.max(2, stepX * 0.62);
+  for (let idx = 0; idx < count; idx++) {
+    const i = start + idx;
+    const b = bars[i];
+    const x = padL + idx * stepX + stepX / 2;
+    const col = b.close >= b.open ? C_BULL : C_BEAR;
+    ctx.strokeStyle = col;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(x, yOf(b.high));
+    ctx.lineTo(x, yOf(b.low));
+    ctx.stroke();
+    const yO = yOf(b.open), yC = yOf(b.close);
+    ctx.fillRect(x - cw / 2, Math.min(yO, yC), cw, Math.max(1, Math.abs(yC - yO)));
+
+    const pb = res.perBar[i];
+    if (pb.buySignal) {
+      const y = yOf(b.low) + 12;
+      ctx.fillStyle = C_BULL;
+      ctx.fillRect(x - 16, y - 8, 32, 13);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillText('BUY', x - 10, y + 1);
+      ctx.font = '10px sans-serif';
+    } else if (pb.sellSignal) {
+      const y = yOf(b.high) - 12;
+      ctx.fillStyle = C_BEAR;
+      ctx.fillRect(x - 18, y - 5, 36, 13);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillText('SELL', x - 12, y + 4);
+      ctx.font = '10px sans-serif';
+    }
+  }
+
+  // Latest time
+  const last = bars[bars.length - 1];
+  ctx.fillStyle = '#64748b';
+  ctx.fillText(new Date(last.openTime).toLocaleTimeString(), W - padR - 64, H - 6);
+}
+
+function playBeep(kind) {
+  if (!document.getElementById('soundEnabled').checked) return;
+  try {
+    if (!state.audioCtx) state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = state.audioCtx;
+    if (ctx.state === 'suspended') ctx.resume();
+    const freqs = kind === 'BUY' ? [523, 659, 784] : kind === 'SELL' ? [659, 523, 392] : [440, 554];
+    freqs.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      gain.gain.setValueAtTime(0.08, ctx.currentTime + idx * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.11 + 0.12);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + idx * 0.11);
+      osc.stop(ctx.currentTime + idx * 0.11 + 0.13);
+    });
+  } catch (e) {}
+}
+
+function pushNotification(title, body) {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'granted') {
+    try { new Notification(title, { body }); } catch (e) {}
+  }
+}
+
+async function sendWebhook(payload) {
+  const url = readConfigFromUI().webhookUrl;
+  if (!url) return;
+  try {
+    await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+  } catch (e) {
+    console.warn('Webhook request blocked or failed:', e);
+  }
+}
+
+function recordAlert(kind, title, detail, payload) {
+  const timeStr = new Date().toLocaleTimeString();
+  state.logs.unshift({ kind, title, detail, timeStr });
+  if (state.logs.length > 60) state.logs.pop();
+
+  const logEl = document.getElementById('signalLog');
+  logEl.innerHTML = state.logs.map(l => {
+    const cls = l.kind === 'BUY' ? 'buy' : l.kind === 'SELL' ? 'sell' : 'be';
+    return `<div class="log-item"><span class="tag ${cls}">${l.kind}</span><div><strong>${l.title}</strong> <span class="muted">${l.timeStr}</span><div class="muted">${l.detail}</div></div></div>`;
+  }).join('');
+
+  const banner = document.getElementById('signalBanner');
+  banner.className = 'banner ' + (kind === 'BUY' ? 'buy' : kind === 'SELL' ? 'sell' : 'be');
+  document.getElementById('bannerTitle').textContent = title;
+  document.getElementById('bannerSub').textContent = detail;
+
+  playBeep(kind);
+  pushNotification(title, detail);
+  if (payload) sendWebhook(payload);
+}
+
+function checkAlertsForBar(res, barIdx) {
+  if (barIdx < 0 || barIdx >= res.perBar.length) return;
+  const bar = state.chartBars[barIdx];
+  const pb = res.perBar[barIdx];
+  if (!bar || !pb || bar.openTime < state.bootLiveStartTime) return;
+
+  const baseKey = `${state.symbol}|${state.interval}|${bar.openTime}`;
+  if (pb.buySignal && !state.alertedKeys.has(baseKey + '|BUY')) {
+    state.alertedKeys.add(baseKey + '|BUY');
+    const sig = res.signals.find(s => s.barIdx === barIdx);
+    const mods = sig && sig.fired.length ? sig.fired.join(', ') : 'Confluence';
+    const detail = `Entry ${fmtPrice(pb.entryLvl)} | SL ${fmtPrice(pb.slLvl)} | TP1 ${fmtPrice(pb.tp1Lvl)} | TP2 ${fmtPrice(pb.tp2Lvl)} | ${mods}`;
+    recordAlert('BUY', `${state.symbol} ${state.interval} BUY [${pb.bullScore}/${pb.enabledCount}]`, detail, {
+      ticker: state.symbol, interval: state.interval, event: 'BUY', score: `${pb.bullScore}/${pb.enabledCount}`,
+      entry: pb.entryLvl, sl: pb.slLvl, tp1: pb.tp1Lvl, tp2: pb.tp2Lvl, beTrigger: pb.beTrigLvl, barTime: bar.openTime, strategies: mods
+    });
+  }
+  if (pb.sellSignal && !state.alertedKeys.has(baseKey + '|SELL')) {
+    state.alertedKeys.add(baseKey + '|SELL');
+    const sig = res.signals.find(s => s.barIdx === barIdx);
+    const mods = sig && sig.fired.length ? sig.fired.join(', ') : 'Confluence';
+    const detail = `Entry ${fmtPrice(pb.entryLvl)} | SL ${fmtPrice(pb.slLvl)} | TP1 ${fmtPrice(pb.tp1Lvl)} | TP2 ${fmtPrice(pb.tp2Lvl)} | ${mods}`;
+    recordAlert('SELL', `${state.symbol} ${state.interval} SELL [${pb.bearScore}/${pb.enabledCount}]`, detail, {
+      ticker: state.symbol, interval: state.interval, event: 'SELL', score: `${pb.bearScore}/${pb.enabledCount}`,
+      entry: pb.entryLvl, sl: pb.slLvl, tp1: pb.tp1Lvl, tp2: pb.tp2Lvl, beTrigger: pb.beTrigLvl, barTime: bar.openTime, strategies: mods
+    });
+  }
+  if (pb.beTriggeredThisBar && !state.alertedKeys.has(baseKey + '|BE')) {
+    state.alertedKeys.add(baseKey + '|BE');
+    const detail = `SL moved to ${fmtPrice(pb.slLvl)} (Entry ${fmtPrice(pb.entryLvl)})`;
+    recordAlert('BE', `${state.symbol} ${state.interval} Auto Break-Even`, detail, {
+      ticker: state.symbol, interval: state.interval, event: 'AUTO_BE',
+      entry: pb.entryLvl, newSl: pb.slLvl, barTime: bar.openTime
+    });
+  }
+}
+
+function recalculate(alertMode = 'none', closedBarIdx = -1) {
+  if (state.chartBars.length === 0) return;
+  const cfg = readConfigFromUI();
+  const res = runEngine(state.chartBars, state.htf60Bars, state.htf240Bars, cfg, state.symbol, state.interval);
+  state.lastResult = res;
+  renderTables(res);
+  drawChart(res);
+
+  if (alertMode === 'close' && closedBarIdx >= 0) {
+    checkAlertsForBar(res, closedBarIdx);
+  } else if (alertMode === 'intrabar') {
+    checkAlertsForBar(res, state.chartBars.length - 1);
+  }
+}
+
+function parseKlines(arr) {
+  return arr.map(k => ({
+    openTime: Number(k[0]),
+    open: parseFloat(k[1]),
+    high: parseFloat(k[2]),
+    low: parseFloat(k[3]),
+    close: parseFloat(k[4]),
+    closeTime: Number(k[6])
+  }));
+}
+
+function setConn(cls, text) {
+  document.getElementById('statusDot').className = 'dot ' + cls;
+  document.getElementById('connText').textContent = text;
+}
+
+function closeWS() {
+  if (state.ws) {
+    state.ws.onclose = null;
+    state.ws.onerror = null;
+    state.ws.onmessage = null;
+    state.ws.close();
+    state.ws = null;
+  }
+}
+
+async function startFeed() {
+  closeWS();
+  state.isCsvMode = false;
+  const token = ++state.streamToken;
+  const symbol = document.getElementById('symbolSel').value;
+  const interval = document.getElementById('tfSel').value;
+  state.symbol = symbol;
+  state.interval = interval;
+  state.alertedKeys.clear();
+  document.getElementById('chartTitle').textContent = `${symbol} ${interval}`;
+  setConn('', 'Loading history');
+
+  try {
+    const base = 'https://api.binance.com/api/v3/klines';
+    const [rChart, r60, r240] = await Promise.all([
+      fetch(`${base}?symbol=${symbol}&interval=${interval}&limit=500`),
+      fetch(`${base}?symbol=${symbol}&interval=1h&limit=500`),
+      fetch(`${base}?symbol=${symbol}&interval=4h&limit=500`)
+    ]);
+    if (token !== state.streamToken) return;
+    if (!rChart.ok || !r60.ok || !r240.ok) throw new Error('HTTP error loading klines');
+    state.chartBars = parseKlines(await rChart.json());
+    state.htf60Bars = parseKlines(await r60.json());
+    state.htf240Bars = parseKlines(await r240.json());
+    state.mintick = getMintick(symbol, state.chartBars[state.chartBars.length - 1].close);
+
+    // Seed live start time so initial historical bars never spam notifications
+    state.bootLiveStartTime = state.chartBars[state.chartBars.length - 1].openTime;
+    recalculate('none');
+    openWebSocket(token, symbol, interval);
+  } catch (err) {
+    if (token !== state.streamToken) return;
+    setConn('err', 'Feed error');
+    document.getElementById('bannerTitle').textContent = 'Could not reach Binance public API';
+    document.getElementById('bannerSub').textContent = 'Check your connection or load an MT5 CSV file instead';
+  }
+}
+
+function upsertBar(arr, k, maxLen) {
+  const b = {
+    openTime: Number(k.t),
+    open: parseFloat(k.o),
+    high: parseFloat(k.h),
+    low: parseFloat(k.l),
+    close: parseFloat(k.c),
+    closeTime: Number(k.T)
+  };
+  if (arr.length === 0 || b.openTime > arr[arr.length - 1].openTime) {
+    arr.push(b);
+    if (arr.length > maxLen) arr.shift();
+    return arr.length - 1;
+  } else if (b.openTime === arr[arr.length - 1].openTime) {
+    arr[arr.length - 1] = b;
+    return arr.length - 1;
+  }
+  return -1;
+}
+
+function openWebSocket(token, symbol, interval) {
+  const low = symbol.toLowerCase();
+  const streams = new Set([`${low}@kline_${interval}`, `${low}@kline_1h`, `${low}@kline_4h`]);
+  const url = `wss://stream.binance.com:9443/stream?streams=${Array.from(streams).join('/')}`;
+  const ws = new WebSocket(url);
+  state.ws = ws;
+
+  ws.onopen = () => {
+    if (token !== state.streamToken) return;
+    setConn('live', 'Live WebSocket');
+  };
+  ws.onmessage = evt => {
+    if (token !== state.streamToken) return;
+    try {
+      const msg = JSON.parse(evt.data);
+      const stream = msg.stream || '';
+      const k = msg.data && msg.data.k;
+      if (!k) return;
+
+      if (stream.endsWith('@kline_1h')) {
+        upsertBar(state.htf60Bars, k, 600);
+      }
+      if (stream.endsWith('@kline_4h')) {
+        upsertBar(state.htf240Bars, k, 600);
+      }
+      if (stream.endsWith(`@kline_${interval}`)) {
+        const prevLen = state.chartBars.length;
+        const idx = upsertBar(state.chartBars, k, 1000);
+        const mode = document.getElementById('triggerMode').value;
+        if (mode === 'close') {
+          if (k.x) recalculate('close', idx);
+          else if (state.chartBars.length > prevLen && prevLen >= 1) recalculate('close', prevLen - 1);
+          else recalculate('none');
+        } else {
+          recalculate('intrabar');
+        }
+      }
+    } catch (e) {}
+  };
+  ws.onclose = () => {
+    if (token !== state.streamToken) return;
+    setConn('err', 'Reconnecting');
+    setTimeout(() => {
+      if (token === state.streamToken && !state.isCsvMode) openWebSocket(token, symbol, interval);
+    }, 3000);
+  };
+  ws.onerror = () => {
+    if (token !== state.streamToken) return;
+    ws.close();
+  };
+}
+
+// MT5 CSV import (supports comma or tab separated OHLC rows)
+function parseCSV(text, fileName) {
+  const lines = text.trim().split(/\r?\n/);
+  if (lines.length < 2) return [];
+  const delim = lines[0].includes('\t') ? '\t' : ',';
+  const hdr = lines[0].replace(/[<>"]/g, '').toLowerCase().split(delim).map(s => s.trim());
+  const iDate = hdr.findIndex(h => h.includes('date') || h.includes('time'));
+  const iTime = hdr.findIndex((h, idx) => idx !== iDate && h.includes('time'));
+  const iO = hdr.findIndex(h => h === 'open' || h === 'o');
+  const iH = hdr.findIndex(h => h === 'high' || h === 'h');
+  const iL = hdr.findIndex(h => h === 'low' || h === 'l');
+  const iC = hdr.findIndex(h => h === 'close' || h === 'c');
+  if (iO < 0 || iH < 0 || iL < 0 || iC < 0) return [];
+
+  const bars = [];
+  for (let r = 1; r < lines.length; r++) {
+    const cols = lines[r].trim().split(delim);
+    if (cols.length <= Math.max(iO, iH, iL, iC)) continue;
+    let dtStr = iDate >= 0 ? cols[iDate].replace(/\./g, '-') : '';
+    if (iTime >= 0) dtStr += ' ' + cols[iTime];
+    const t = Date.parse(dtStr.trim());
+    const openTime = Number.isFinite(t) ? t : r * 900000;
+    bars.push({
+      openTime,
+      closeTime: openTime + 899999,
+      open: parseFloat(cols[iO]),
+      high: parseFloat(cols[iH]),
+      low: parseFloat(cols[iL]),
+      close: parseFloat(cols[iC])
+    });
+  }
+  return bars.filter(b => Number.isFinite(b.open) && Number.isFinite(b.close));
+}
+
+function updateNotifBtn() {
+  const btn = document.getElementById('notifBtn');
+  if (!('Notification' in window)) {
+    btn.textContent = 'No Browser Alerts';
+    btn.disabled = true;
+    return;
+  }
+  if (Notification.permission === 'granted') {
+    btn.textContent = 'Alerts Active';
+    btn.className = 'ok';
+  } else if (Notification.permission === 'denied') {
+    btn.textContent = 'Alerts Blocked';
+    btn.className = 'warn';
+  } else {
+    btn.textContent = 'Enable Alerts';
+    btn.className = 'primary';
+  }
+}
+
+setInterval(() => {
+  const el = document.getElementById('barTimer');
+  if (state.isCsvMode || state.chartBars.length === 0) { el.textContent = state.isCsvMode ? 'CSV Replay' : '-'; return; }
+  const b = state.chartBars[state.chartBars.length - 1];
+  const rem = Math.max(0, Math.floor((b.closeTime - Date.now()) / 1000));
+  const m = Math.floor(rem / 60), s = rem % 60;
+  el.textContent = `Bar closes in ${m}:${String(s).padStart(2, '0')}`;
+}, 1000);
+
+// Bind UI
+applyConfigToUI(loadSavedConfig());
+updateNotifBtn();
+
+document.getElementById('symbolSel').addEventListener('change', startFeed);
+document.getElementById('tfSel').addEventListener('change', startFeed);
+document.getElementById('showChartToggle').addEventListener('change', () => drawChart(state.lastResult));
+document.getElementById('clearLogBtn').addEventListener('click', () => {
+  state.logs = [];
+  document.getElementById('signalLog').innerHTML = '<div style="padding:10px;" class="muted">Log cleared.</div>';
+});
+document.getElementById('saveCfgBtn').addEventListener('click', () => {
+  saveConfig(readConfigFromUI());
+  recalculate('none');
+});
+document.getElementById('resetCfgBtn').addEventListener('click', () => {
+  applyConfigToUI(DEFAULTS);
+  saveConfig(DEFAULTS);
+  recalculate('none');
+});
+document.getElementById('notifBtn').addEventListener('click', async () => {
+  if (!('Notification' in window)) return;
+  try {
+    await Notification.requestPermission();
+    updateNotifBtn();
+  } catch (e) {}
+});
+document.getElementById('testBtn').addEventListener('click', () => {
+  recordAlert('BUY', 'Test Alert Triggered', 'Sound chime and browser notification are ready.', null);
+});
+document.getElementById('csvInput').addEventListener('change', evt => {
+  const file = evt.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const parsed = parseCSV(String(reader.result), file.name);
+    if (parsed.length < 55) {
+      alert('CSV needs at least 55 valid OHLC rows with Date/Time, Open, High, Low, Close columns.');
+      return;
+    }
+    closeWS();
+    state.streamToken++;
+    state.isCsvMode = true;
+    state.symbol = file.name.replace(/\.csv$/i, '').toUpperCase();
+    state.chartBars = parsed;
+    state.htf60Bars = [];
+    state.htf240Bars = [];
+    state.mintick = getMintick(state.symbol, parsed[parsed.length - 1].close);
+    state.bootLiveStartTime = Infinity;
+    setConn('live', 'CSV Loaded');
+    document.getElementById('chartTitle').textContent = `${state.symbol} (CSV ${parsed.length} bars)`;
+    recalculate('none');
+  };
+  reader.readAsText(file);
+});
+
+window.addEventListener('resize', () => drawChart(state.lastResult));
+startFeed();
+</script>
+</body>
+</html>
