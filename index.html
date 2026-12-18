@@ -1493,7 +1493,7 @@ async function startFeed() {
   setConn('', 'Loading history');
 
   try {
-    const base = 'https://api.binance.com/api/v3/klines';
+    const base = 'https://data-api.binance.vision/api/v3/klines';
     const [rChart, r60, r240] = await Promise.all([
       fetch(`${base}?symbol=${symbol}&interval=${interval}&limit=500`),
       fetch(`${base}?symbol=${symbol}&interval=1h&limit=500`),
@@ -1541,7 +1541,7 @@ function upsertBar(arr, k, maxLen) {
 function openWebSocket(token, symbol, interval) {
   const low = symbol.toLowerCase();
   const streams = new Set([`${low}@kline_${interval}`, `${low}@kline_1h`, `${low}@kline_4h`]);
-  const url = `wss://stream.binance.com:9443/stream?streams=${Array.from(streams).join('/')}`;
+  const url = `wss://data-stream.binance.vision/stream?streams=${Array.from(streams).join('/')}`;
   const ws = new WebSocket(url);
   state.ws = ws;
 
